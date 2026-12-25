@@ -80,8 +80,6 @@ To run the local version, point your MCP client at it. Notes are kept in `data/o
 }
 ```
 
-For a Worker of your own, replace `https://cairncommons.dev` with your origin in `cloudflare/worker.mjs`, `index.html`, `test.mjs` and `preview.mjs`. Copy `wrangler.example.json` to `wrangler.json`, fill in your account and D1 ids, apply the migrations, and route only `/onememo/*` to it.
-
 ---
 
 OneMemo is an independent project, not affiliated with Meta, Anthropic or OpenAI.
