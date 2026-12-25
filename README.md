@@ -84,4 +84,4 @@ For a Worker of your own, replace `https://cairncommons.dev` with your origin in
 
 ---
 
-[MIT License](LICENSE). OneMemo is an independent project, not affiliated with Meta, Anthropic or OpenAI.
+OneMemo is an independent project, not affiliated with Meta, Anthropic or OpenAI.
