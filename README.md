@@ -2,9 +2,9 @@
 
 One memory for all your AIs. An MCP server that keeps the places you want to go, the things you want to buy and the ideas you had, in one notebook shared by every AI you use.
 
-[![Muse, Claude Duet and dots sharing one OneMemo](cloudflare/public/film.jpg)](https://cairncommons.dev/onememo/)
+[![The film: tell one AI, and Muse, Claude Duet and dots all remember](video/film.webp)](https://cairncommons.dev/onememo/)
 
-**[Get a key and connect](https://cairncommons.dev/onememo/)** (free trial, no sign-up, film on the page)
+**[Get a key and connect](https://cairncommons.dev/onememo/)** (free trial, no sign-up). The page also has the film with sound.
 
 - **Just talk.** Say "that new soba place looks good" and your AI files it in a folder. You never have to say "save".
 - **It reminds you.** Ask what to do on Saturday, and the AI looks in the notebook first.
