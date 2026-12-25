@@ -1,0 +1,13 @@
+{
+  "name": "onememo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "python3 build.py",
+    "test": "python3 build.py && node test.mjs",
+    "preview": "python3 build.py && node preview.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

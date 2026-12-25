@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="{{lang}}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ltitle}}</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121214);--ink:light-dark(#121214,#f6f6f8);--soft:light-dark(#f1f1f4,#1e1e22)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 "Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;overflow-x:clip}
+html:not(:lang(ja)) body{font-family:system-ui,sans-serif}:lang(ko){word-break:keep-all}
+h1,h2,p{margin:0}h1,h2{font-weight:800;line-height:1.2;letter-spacing:-.02em;word-break:auto-phrase}h2{font-size:21px}
+.wrap{max-width:720px;margin:auto;padding-inline:max(20px,4vw)}:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+header{background:#19c48d;color:#03241a;padding-block:20px 34px}[data-mode=bad] header{background:#ff5a36;color:#1c0702;min-height:100svh}
+.logo{font-size:20px;font-weight:800}header svg{display:block;width:min(100%,430px);margin:26px 0 22px}h1{font-size:clamp(31px,7vw,50px);margin-bottom:12px}
+main{padding-block:32px 56px}section:not([hidden])~section{border-top:2px solid var(--soft);margin-top:30px;padding-top:28px}section p{margin-top:8px}
+button{font:inherit;font-weight:700;border:0;cursor:pointer;border-radius:99px;min-height:46px;padding:8px 20px;background:var(--soft);color:var(--ink)}button:disabled{opacity:.4;cursor:default}
+button.big{background:#2446ff;color:#fff;font-size:19px;min-height:58px;padding:12px 30px;margin-top:18px}
+button.text{background:none;padding:0;text-decoration:underline;text-underline-offset:3px}
+label{display:block;font-weight:700;margin-top:16px}input{display:block;width:100%;height:56px;margin-top:6px;border:2px solid var(--ink);border-radius:16px;background:var(--bg);color:inherit;font:16px ui-monospace,Menlo,monospace;padding:0 16px}
+.fine{font-size:15px}.code{background:light-dark(#121214,#26262b);color:#f6f6f8;border-radius:14px;padding:16px 18px;font:15px/1.7 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;margin-top:12px}#say:not(:empty){background:var(--ink);color:var(--bg);font-weight:700;border-radius:16px;padding:12px 18px;margin:0 0 24px}
+footer{font-size:14px;padding-bottom:40px}a{color:inherit;text-underline-offset:3px}.langs{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:14px}.langs a{min-height:36px;display:inline-flex;align-items:center}.langs [aria-current]{font-weight:700;text-decoration:none}
+</style>
+<body data-mode="%MODE%" data-ai="%AI%">
+<header><div class="wrap"><div class="logo">OneMemo</div>
+<div id="hello" hidden><svg viewBox="0 0 430 120" aria-hidden="true"><path d="M168 56h94" stroke="#03241a" stroke-width="6" stroke-linecap="round"/><path d="M24 4h120a22 22 0 0 1 22 22v56a22 22 0 0 1-22 22H52l-26 14v-14h-2A22 22 0 0 1 2 82V26A22 22 0 0 1 24 4z" fill="#fff"/><text x="84" y="62" text-anchor="middle" font-size="25" font-weight="800" font-family="system-ui,sans-serif" letter-spacing="-.6" fill="#121214">%AI%</text><rect x="264" y="4" width="112" height="112" rx="26" fill="#121214"/><path d="M320 24a27 27 0 0 1 27 27c0 20-27 45-27 45s-27-25-27-45a27 27 0 0 1 27-27z" fill="#fff"/><path d="M320 24a27 27 0 0 1 27 27c0 20-27 45-27 45z" fill="#d4d4da"/><circle cx="320" cy="51" r="10" fill="#121214"/></svg>
+<h1>{{lh:AI}}</h1><p>{{lp:AI}}</p></div>
+<div id="bad" hidden><h1 style="margin-top:30vh">{{lbad}}</h1><p>{{lbadp}}</p></div></div></header>
+<main class="wrap" id="ways" hidden><p id="say" role="status"></p>
+<section id="known" hidden><h2 id="mine"></h2><button class="big" id="go">{{lgo:AI}}</button><p><button class="text" id="other">{{lother}}</button></p></section>
+<section id="have" hidden><h2>{{lhave}}</h2><p>{{lhavep}}</p><label>{{keyname}}<input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="om_"></label><button class="big" id="use" disabled>{{lgo:AI}}</button><p class="fine">{{lnokey}}</p></section>
+<section id="new" hidden><h2>{{lnew}}</h2><p>{{lnewp}}</p><button class="big" id="make">{{lmake}}</button>
+<div id="made" hidden><p class="code" id="fresh"></p><p class="fine">{{keynote}}</p><div class="row"><button id="copy">{{copykey}}</button></div><button class="big" id="start">{{lgo:AI}}</button></div></section>
+<section><button class="text" id="cancel">{{lcancel}}</button></section></main>
+<footer class="wrap"><nav class="langs">{{langs}}</nav></footer>
+<script src="link.js"></script></html>

@@ -1,0 +1,9 @@
+data/
+__pycache__/
+*.db*
+node_modules/
+.wrangler/
+.dev.vars*
+.env*
+cloudflare/dist/
+cloudflare/wrangler.json

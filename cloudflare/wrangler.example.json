@@ -1,0 +1,16 @@
+{
+  "name": "onememo",
+  "account_id": "REPLACE_WITH_ACCOUNT_ID",
+  "main": "dist/worker.mjs",
+  "assets": {"directory": "public", "binding": "ASSETS", "run_worker_first": true},
+  "compatibility_date": "2026-09-26",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {"enabled": false},
+  "routes": [],
+  "d1_databases": [{"binding":"ONEMEMO_DB","database_name":"onememo","database_id":"REPLACE_WITH_D1_ID","migrations_dir":"migrations"}],
+  "ratelimits": [
+    {"name":"ISSUE_LIMIT","namespace_id":"73101","simple":{"limit":3,"period":60}},
+    {"name":"USE_LIMIT","namespace_id":"73102","simple":{"limit":120,"period":60}}
+  ]
+}

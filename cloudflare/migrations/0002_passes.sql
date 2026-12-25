@@ -1,0 +1,1 @@
+CREATE TABLE passes(id TEXT PRIMARY KEY, kind TEXT NOT NULL, expires INTEGER NOT NULL, memo_id INTEGER, folder_id INTEGER);
