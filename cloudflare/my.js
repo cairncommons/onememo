@@ -185,7 +185,7 @@ async function load({more = false, first = false, memo_id = 0} = {}) {
   $("note").textContent = $("list").childElementCount ? "" : query ? T.nofound : kind === "link" ? T.nolinks : kind === "done" ? T.nodone : kind === "unwanted" ? T.nounwanted : T.none;
 }
 // Only the owner of this site gets an answer here. Numbers and dates, never what is in a memo.
-const agents = {claude: "Claude Duet", chatgpt: "dots", muse: "Muse", unknown: local("不明", "Unknown")};
+const agents = {claude: "Claude Duet", chatgpt: "dots", muse: "Muse", grok: "Grok Bot", unknown: local("不明", "Unknown")};
 const sorts = {pin: [local("行きたい場所", "Places"), 5], bag: [local("買いたいもの", "To buy"), 0], book: [local("本", "Books"), 2], film: [local("映画・動画", "Films"), 6], food: [local("食べもの", "Food"), 3], tent: [local("アウトドア", "Outdoors"), 4]};
 const sort = kind => sorts[kind]?.[0] || local("その他", "Other"), agent = id => agents[id] || id;
 const land = code => { try { return code === "T1" ? "Tor" : code ? new Intl.DisplayNames(LANG, {type: "region"}).of(code) : agents.unknown; } catch { return code; } };

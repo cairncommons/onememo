@@ -13,7 +13,7 @@ for (const button of document.querySelectorAll("button[data-copy]")) {
     }
   };
 }
-const use = key => { document.querySelectorAll(".mykey").forEach(e => { e.textContent = key || T.fkey; e.classList.toggle("has", !!key); e.nextElementSibling.hidden = !key; });
+const use = key => { document.querySelectorAll(".mykey").forEach(e => { e.textContent = key ? (e.dataset.before || "") + key : T.fkey; e.classList.toggle("has", !!key); e.nextElementSibling.hidden = !key; });
   $("rule").textContent = key ? blank.replace(T.token + T.blank, () => T.token + key) : blank; $("send").disabled = !key; };
 // A key someone already has only goes into the message on this page. It is not sent or kept.
 $("have").onclick = () => { $("have").hidden = true; $("mine").hidden = false; $("typed").focus(); };
@@ -43,7 +43,7 @@ function pick(ai) {
   document.querySelectorAll("[data-for]").forEach(e => e.hidden = !e.dataset.for.split(" ").includes(ai));
 }
 document.querySelectorAll(".pick button").forEach(b => b.onclick = () => pick(b.dataset.ai));
-const linked = {"#duet": "duet", "#claude": "duet", "#dots": "dots", "#chatgpt": "dots"}[location.hash];
+const linked = {"#duet": "duet", "#claude": "duet", "#dots": "dots", "#chatgpt": "dots", "#grok": "grok"}[location.hash];
 if (linked) { pick(linked); $("link").scrollIntoView(); }
 // Nothing of the film is loaded before it is asked for.
 const movie = $("movie"), start = () => { $("play").hidden = true; movie.controls = true; movie.play().catch(() => {}); };

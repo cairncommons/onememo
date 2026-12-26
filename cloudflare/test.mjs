@@ -53,6 +53,8 @@ try{
   for(const path of ['/', '/api/mcp','/api/mcp/read','/onememo/admin','/onememo/keys','/onememo/mcp?key=dummy'])
     assert.equal((await mf.dispatchFetch(new URL(path,base).href)).status,404);
   assert.equal(markup.match(/<input/g).length,1);
+  assert.deepEqual([...markup.matchAll(/data-ai="(\w+)"/g)].map(x=>x[1]),['muse','duet','dots','grok']);
+  for(const x of ['duet','dots','grok']) assert.ok(markup.split(`data-for="${x}"`)[1].split('data-for=')[0].includes('https://cairncommons.dev/<wbr>onememo/mcp'),x);
   assert.equal(markup.split('<footer')[1].match(/href="https:\/\/github\.com\/cairncommons\/onememo" target="_blank" rel="noopener noreferrer">GitHub</g)?.length,1);
   assert.deepEqual([...markup.matchAll(/(?:src|poster)="([^"?]*)\?[0-9a-f]{12}"/g)].map(x=>x[1]),['film.mp4','film.jpg']);assert.equal(markup.match(/src=/g).length,1);
   assert.ok(!new RegExp(`<(form|iframe)|https?://(?!${host}/|claude\\.ai/customize/connectors"|chatgpt\\.com/plugins"|github\\.com/cairncommons/onememo")`,'i').test(markup));

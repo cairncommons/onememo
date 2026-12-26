@@ -9,7 +9,7 @@ One memory for all your AIs. An MCP server that keeps the places you want to go,
 - **Just talk.** Say "that new soba place looks good" and your AI files it in a folder. You never have to say "save".
 - **It reminds you.** Ask what to do on Saturday, and the AI checks your memos first.
 - **You can look too.** Say "show me my page" to get a private page with your memos by folder.
-- **Shared.** What you tell Muse, Claude Duet and dots can find, and the other way round.
+- **Shared.** What you tell Muse, Claude Duet, dots and Grok Bot can find, and the other way round.
 
 ## Connect
 
@@ -22,6 +22,7 @@ First press **Get an API key** on [the OneMemo page](https://cairncommons.dev/on
 | Muse | Copy the message from the page, send it to your Muse, press **Connect**. |
 | Claude Duet | Add a custom connector at [claude.ai](https://claude.ai/customize/connectors) with the endpoint, and choose **API key** as the sign-in method. |
 | dots | Add a custom MCP server at [chatgpt.com](https://chatgpt.com/plugins) with the endpoint, choose **OAuth**, and paste the key on the OneMemo page that opens. |
+| Grok Bot | In the desktop app, open **Connect apps**, press **Add a custom connector**, choose **Remote HTTPS**, enter the endpoint, and add the HTTP header `Authorization` with `Bearer YOUR_API_KEY`. |
 | Other MCP clients | Send the key as a Bearer token, as below. |
 
 ```json

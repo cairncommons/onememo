@@ -126,7 +126,7 @@ async function call(db,user,name,a={}) {
 // Apps with a key do not sign in, so the first word of their user agent stands for them. A failure here never fails the call.
 const agentOf=req=>{
   const ua=req.headers.get("user-agent")??"";
-  return /claude|anthropic/i.test(ua) ? "claude" : /openai|chatgpt/i.test(ua) ? "chatgpt" : /\bmuse|\bmeta\b|\bmeta-/i.test(ua) ? "muse" : /^[\w.-]{1,30}/.exec(ua)?.[0].toLowerCase()??"unknown";
+  return /claude|anthropic/i.test(ua) ? "claude" : /openai|chatgpt/i.test(ua) ? "chatgpt" : /\bmuse|\bmeta\b|\bmeta-/i.test(ua) ? "muse" : /\bgrok|\bxai\b/i.test(ua) ? "grok" : /^[\w.-]{1,30}/.exec(ua)?.[0].toLowerCase()??"unknown";
 };
 async function tally(db,user,app,name,data) {
   try {
