@@ -19,7 +19,7 @@ const kinds = [["tent", /キャンプ|登山|山|アウトドア|釣|旅支度|\
   ["book", /(?<!日)本|読|漫画|マンガ|勉強|book|\bread|manga|书|書|读|讀|책|읽|libro|livro|livre|\bleer|\bler\b|\blire|buch|bücher|lesen/i],
   ["pin", /行|旅|場所|お店|訪|宿|観光|出張|visit|places?\b|\bgo\b|travel|trip|去|地方|여행|장소|가고|곳|viaj|viag|lugar|voyage|lieu|reise|\borte?\b|besuch/i],
   ["bag", /買|欲|ほしい|服|道具|用品|ギフト|\bbuy|shopping|wish|gift|买|購|购|想要|사고|쇼핑|선물|compr|regal|achet|achat|cadeau|kauf|geschenk|presente/i]];
-const draw = name => `<svg viewBox="0 0 100 100" fill="none" aria-hidden="true">${art[kinds.find(([, test]) => test.test(name))?.[0] || "note"]}</svg>`;
+const pic = kind => `<svg viewBox="0 0 100 100" fill="none" aria-hidden="true">${art[kind] || art.note}</svg>`, draw = name => pic(kinds.find(([, test]) => test.test(name))?.[0]);
 const out = `<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12 12 2M4 2h8v8"/></svg>`;
 const paints = [["#ff5a36", "#1c0702"], ["#2446ff", "#fff"], ["#ffc91f", "#1d1600"], ["#ff8fc4", "#2d0719"], ["#19c48d", "#03241a"], ["#5cc6ff", "#04202e"], ["#c0a5ff", "#190a38"]];
 const plain = ["#dcdce2", "#17171a"];
@@ -57,7 +57,7 @@ function closed(reason) {
   pass = null; turn++;
   try { localStorage.removeItem(store); } catch {}
   for (const id of ["list", "folders", "go"]) $(id).replaceChildren();
-  $("fresh").hidden = true;
+  $("fresh").hidden = true; $("people").hidden = true; $("people").replaceChildren();
   for (const id of ["title", "why", "when", "name", "newkey"]) $(id).textContent = "";
   if (reason) $("reason").textContent = reason;
   $("app").hidden = true; $("closed").hidden = false;
@@ -176,12 +176,41 @@ async function load({more = false, first = false, memo_id = 0} = {}) {
     twice(b, fill(T.unlinksure, app.name), async () => { if (await send("unlink", {id: app.id})) { b.remove(); toast(fill(T.unlinked, app.name)); } });
     return b;
   }));
+  if (first && !d.guest) people();
   if (d.spots) { spots = d.spots; at = 0; recall(); }
   $("name").textContent = query ? fill(T.quote, query) : direct ? T.unsorted : folder ? about(folder).path : T.all;
   if (!more) $("list").replaceChildren();
   $("list").append(...d.memos.flatMap(m => kind === "link" ? rows(m) : [card(m)]));
   next = d.next_offset; $("more").hidden = next === null;
   $("note").textContent = $("list").childElementCount ? "" : query ? T.nofound : kind === "link" ? T.nolinks : kind === "done" ? T.nodone : kind === "unwanted" ? T.nounwanted : T.none;
+}
+// Only the owner of this site gets an answer here. Numbers and dates, never what is in a memo.
+const agents = {claude: "Claude Duet", chatgpt: "dots", muse: "Muse", unknown: local("不明", "Unknown")};
+const sorts = {pin: [local("行きたい場所", "Places"), 5], bag: [local("買いたいもの", "To buy"), 0], book: [local("本", "Books"), 2], film: [local("映画・動画", "Films"), 6], food: [local("食べもの", "Food"), 3], tent: [local("アウトドア", "Outdoors"), 4]};
+const sort = kind => sorts[kind]?.[0] || local("その他", "Other"), agent = id => agents[id] || id;
+const land = code => { try { return code === "T1" ? "Tor" : code ? new Intl.DisplayNames(LANG, {type: "region"}).of(code) : agents.unknown; } catch { return code; } };
+const badge = (kind, label) => { const t = el("div", "tag"), s = paint(el("span"), sorts[kind] ? paints[sorts[kind][1]] : plain); s.innerHTML = pic(kind); t.append(s, label); return t; };
+async function people() {
+  let d;
+  try { const r = await ask("people", pass); if (r.ok) d = await r.json(); } catch {}
+  const box = $("people"); box.hidden = !d;
+  if (!d) return;
+  const sums = el("div", "grid"), list = el("div", "grid");
+  for (const [name, rows, label] of [[local("国", "Countries"), d.countries, land], [local("使っている AI", "AI apps"), d.agents, agent], [local("メモの種類", "Kinds of memos"), d.kinds, sort]]) {
+    if (!rows.length) continue;
+    const c = el("div", "card"), dl = el("dl");
+    rows.forEach(x => { const row = el("div"); row.append(el("dt", "", label(x.name)), el("dd", "", String(x.n))); dl.append(row); });
+    c.append(el("h3", "", name), dl); sums.append(c);
+  }
+  list.append(...d.list.map(u => {
+    const c = el("article", "card"), h = el("h3", "", land(u.country)), tags = el("div", "sorts");
+    h.append(el("small", "", "ID " + u.id));
+    tags.append(...Object.entries(u.counts).sort((a, b) => b[1] - a[1]).map(([kind, n]) => badge(kind, `${sort(kind)} ${n}`)));
+    c.append(h, el("p", "why", u.agents.map(agent).join(local("、", ", ")) || local("まだ AI をつないでいません", "No AI connected yet")), tags,
+      el("time", "", u.last_day ? local("最後に使った日 ", "Last used ") + u.last_day : local("登録 ", "Joined ") + new Date(u.created_at).toLocaleDateString(LANG)));
+    return c;
+  }));
+  box.replaceChildren(el("h2", "", local(`利用者 ${d.people}人`, `People: ${d.people}`)), ...(d.people ? [] : [el("p", "", local("あなた以外の利用者は、まだいません。", "Nobody but you yet."))]), sums, list);
 }
 async function start() {
   const ticket = /^#([0-9a-f]{64})$/.exec(location.hash)?.[1];

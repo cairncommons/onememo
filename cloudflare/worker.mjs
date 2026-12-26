@@ -53,7 +53,7 @@ function valid(v,s) {
 // user 0 is the owner of this site, whose key digest is the Worker secret. Everyone else is a row in users.
 const real=(user,id)=>id===0 ? user.root : id;
 const shown=(user,id)=>id===user.root ? 0 : id;
-const LIMITS={memos:3000,folders:300,characters:2_000_000,newcomers:200};
+const LIMITS={memos:3000,folders:300,characters:2_000_000,newcomers:1000};
 function unpack(user,row) {
   requireInput(row,"Memo not found");
   const {search_text, user_id, ...memo}=row;
@@ -120,6 +120,40 @@ async function call(db,user,name,a={}) {
     revision=revision+1 WHERE id=? AND revision=? AND user_id=? RETURNING *`,...values,a.id,a.revision,user.id);
   requireInput(row,conflict);
   return unpack(user,row);
+}
+
+// How OneMemo is used: per account the app, the kind of thing, how many and the last day. Never a word from a memo or a folder.
+// Apps with a key do not sign in, so the first word of their user agent stands for them. A failure here never fails the call.
+const agentOf=req=>{
+  const ua=req.headers.get("user-agent")??"";
+  return /claude|anthropic/i.test(ua) ? "claude" : /openai|chatgpt/i.test(ua) ? "chatgpt" : /\bmuse|\bmeta\b|\bmeta-/i.test(ua) ? "muse" : /^[\w.-]{1,30}/.exec(ua)?.[0].toLowerCase()??"unknown";
+};
+async function tally(db,user,app,name,data) {
+  try {
+    const folder=name==="remember" ? !data.already_saved && data.folder
+      : name==="create_memo" && (await db.prepare("SELECT name FROM folders WHERE id=? AND user_id=?").bind(real(user,data.folder_id),user.id).first()).name;
+    const kind=folder ? kinds.find(([,test])=>test.test(folder))?.[0]??"other" : "";
+    await db.prepare(`INSERT INTO uses(user_id,app,kind,saved,last_day) SELECT ?,?,?,?,? WHERE (SELECT count(*) FROM uses WHERE user_id=?)<100
+      ON CONFLICT(user_id,app,kind) DO UPDATE SET saved=saved+excluded.saved,last_day=excluded.last_day WHERE excluded.saved>0 OR last_day<>excluded.last_day`)
+      .bind(user.id,app,kind,folder?1:0,new Date().toISOString().slice(0,10),user.id).run();
+  }catch{}
+}
+
+// Everyone else, for the owner of this site only: country, apps, kinds, how many and the last day. It never reads a memo or a folder.
+async function people(db,tries) {
+  const all=async(sql,from)=>(await db.prepare(sql).bind(from).all()).results;
+  const [[total],countries,agents,sorts,listed]=await Promise.all([
+    "SELECT count(*) AS people FROM users WHERE id>?",
+    "SELECT country AS name,count(*) AS n FROM users WHERE id>? GROUP BY country ORDER BY n DESC,name",
+    "SELECT app AS name,count(DISTINCT user_id) AS n FROM uses WHERE user_id>? GROUP BY app ORDER BY n DESC,name LIMIT 20",
+    "SELECT kind AS name,sum(saved) AS n FROM uses WHERE user_id>? AND saved>0 GROUP BY kind ORDER BY n DESC,name",
+    "SELECT id,created_at,country FROM users WHERE id>? ORDER BY id DESC LIMIT 100"].map(sql=>all(sql,tries)));
+  const uses=await all("SELECT user_id,app,kind,saved,last_day FROM uses WHERE user_id>=? ORDER BY saved DESC,app",listed.at(-1)?.id??Number.MAX_SAFE_INTEGER);
+  return {...total,countries,agents,kinds:sorts,list:listed.map(u=>{
+    const own=uses.filter(x=>x.user_id===u.id), counts={};
+    for(const x of own) if(x.saved) counts[x.kind]=(counts[x.kind]??0)+x.saved;
+    return {...u,agents:[...new Set(own.map(x=>x.app))],counts,last_day:own.map(x=>x.last_day).sort().at(-1)??null};
+  })};
 }
 
 async function mark(db,user,a={}) {
@@ -289,7 +323,8 @@ async function register(req) {
 }
 async function byApp(req,env) {
   const token=/^Bearer oa_([0-9a-f]{64})$/i.exec(req.headers.get("authorization")||"")?.[1];
-  return token ? account(env.ONEMEMO_DB,await findPass(env,"access",token)) : null;
+  const pass=token && await findPass(env,"access",token), user=pass && await account(env.ONEMEMO_DB,pass);
+  return user ? {...user,app:pass.app} : null;
 }
 // Anyone may press the button on the public page. Each press makes a new, empty OneMemo that only its key can open.
 async function issue(req,env) {
@@ -300,7 +335,7 @@ async function issue(req,env) {
   const {n}=await db.prepare("SELECT count(*) AS n FROM users WHERE created_at>?").bind(new Date(now-24*60*MINUTE).toISOString()).first();
   if(n>=LIMITS.newcomers) return empty(503,{"retry-after":"3600"});
   await db.batch([
-    db.prepare("INSERT INTO users(key_hash,created_at) VALUES(?,?)").bind(digest,new Date(now).toISOString()),
+    db.prepare("INSERT INTO users(key_hash,created_at,country) VALUES(?,?,?)").bind(digest,new Date(now).toISOString(),/^[A-Z][A-Z0-9]$/.exec(req.cf?.country??"")?.[0]??null),
     db.prepare("INSERT INTO folders(name,parent_id,user_id) SELECT '/',NULL,id FROM users WHERE key_hash=?").bind(digest),
     db.prepare("UPDATE users SET root_id=(SELECT f.id FROM folders f WHERE f.user_id=users.id AND f.parent_id IS NULL) WHERE key_hash=?").bind(digest)]);
   return json({key});
@@ -317,6 +352,7 @@ async function page(req,env,path) {
     await db.prepare("DELETE FROM passes WHERE id=?").bind(pass.id).run();
     return empty(204);
   }
+  if(path==="people") return user.id===0 ? json(await people(db,Number(env.ONEMEMO_TRIES??0))) : empty(403);
   if(path==="key" || path==="leave") {
     // The owner's key is a Worker secret and is changed from the owner's Mac.
     if(user.id===0) return empty(400);
@@ -326,7 +362,7 @@ async function page(req,env,path) {
         db.prepare("DELETE FROM passes WHERE user_id=? AND id<>?").bind(user.id,pass.id)]);
       return json({key});
     }
-    await db.batch(["DELETE FROM passes WHERE user_id=?","DELETE FROM memos WHERE user_id=?","DELETE FROM folders WHERE user_id=?","DELETE FROM users WHERE id=?"].map(sql=>db.prepare(sql).bind(user.id)));
+    await db.batch(["DELETE FROM passes WHERE user_id=?","DELETE FROM memos WHERE user_id=?","DELETE FROM folders WHERE user_id=?","DELETE FROM uses WHERE user_id=?","DELETE FROM users WHERE id=?"].map(sql=>db.prepare(sql).bind(user.id)));
     return empty(204);
   }
   try {
@@ -379,9 +415,9 @@ async function rpc(req,env) {
   if(typeof id!=="string"&&!Number.isSafeInteger(id)) return error(null,-32600,"Invalid ID",400);
   if(!method && ("result" in msg || "error" in msg)) return empty(202);
   if(!params||typeof params!=="object"||Array.isArray(params)) return error(id,-32602,"Invalid params");
-  const reply=result=>json({jsonrpc:"2.0",id,result});
+  const reply=result=>json({jsonrpc:"2.0",id,result}), used=(name,data)=>tally(env.ONEMEMO_DB,user,user.app??agentOf(req),name,data);
   switch(method){
-    case "initialize": return reply({protocolVersion:versions.includes(params.protocolVersion)?params.protocolVersion:versions[0],
+    case "initialize": await used(); return reply({protocolVersion:versions.includes(params.protocolVersion)?params.protocolVersion:versions[0],
       capabilities:{tools:{listChanged:false}},serverInfo:{name:"onememo",version:"0.7.0"},instructions});
     case "ping": return reply({});
     case "tools/list": return reply({tools});
@@ -390,6 +426,7 @@ async function rpc(req,env) {
         const data=params.name==="open_my_page" ? await openPage(env,user,params.arguments)
           : params.name==="mark_memo" ? await mark(env.ONEMEMO_DB,user,params.arguments)
           : params.name==="remember" ? await remember(env.ONEMEMO_DB,user,params.arguments) : await call(env.ONEMEMO_DB,user,params.name,params.arguments);
+        await used(params.name,data);
         return reply({content:[{type:"text",text:JSON.stringify(data)}]});
       }catch(e){
         if(!(e instanceof InputError)) throw e;
@@ -454,7 +491,7 @@ export default {
     const document=/^\/onememo\/\.well-known\/([a-z.-]+)$/.exec(u.pathname)?.[1];
     if(document && Object.hasOwn(documents,document) && !u.search) return ["GET","HEAD"].includes(req.method) ? json(documents[document]) : empty(405,{allow:"GET, HEAD"});
     // A key in the query string is never accepted, so any query on the endpoint is refused.
-    const path=/^\/onememo\/my\/(open|data|mark|delete|close|key|leave|unlink)$/.exec(u.pathname)?.[1], handler=path?page:{"/onememo/mcp":rpc,"/onememo/issue":issue,"/onememo/authorize":authorize,"/onememo/token":token,"/onememo/register":register}[u.pathname];
+    const path=/^\/onememo\/my\/(open|data|mark|delete|close|key|leave|unlink|people)$/.exec(u.pathname)?.[1], handler=path?page:{"/onememo/mcp":rpc,"/onememo/issue":issue,"/onememo/authorize":authorize,"/onememo/token":token,"/onememo/register":register}[u.pathname];
     if(!handler || u.search) return empty(404);
     if(req.headers.has("origin")&&req.headers.get("origin")!==origin) return empty(403);
     try{return await handler(req,env,path);}catch{return empty(500);}

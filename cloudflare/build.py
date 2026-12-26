@@ -67,8 +67,10 @@ def main():
     # The address of the film changes with the film, so nobody keeps seeing an old one.
     film = hashlib.sha256(b''.join((root/'public'/x).read_bytes() for x in ('film.mp4', 'film.jpg'))).hexdigest()[:12]
     pages[0] = {lang: [page.replace('%FILM%', film), code] for lang, (page, code) in pages[0].items()}
+    # The Worker counts memos by the same kinds that My Page draws.
+    kinds = re.search(r'^const kinds = \[\[.*?\]\];$', (root/'my.js').read_text(), re.S | re.M)[0]
     (root/'dist').mkdir(exist_ok=True)
-    (root/'dist/worker.mjs').write_text('const [tools,film,guides,mines,links] = '+json.dumps([tools, film, *pages])+';\n'+(root/'worker.mjs').read_text())
+    (root/'dist/worker.mjs').write_text('const [tools,film,guides,mines,links] = '+json.dumps([tools, film, *pages])+';\n'+kinds+'\n'+(root/'worker.mjs').read_text())
 
 
 if __name__ == '__main__':

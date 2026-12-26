@@ -22,7 +22,7 @@ async function boot(secret){
   if(mf) await mf.dispose();
   mf=new Miniflare(convertV4MiniflareOptions({host:'127.0.0.1',port:0,cf:false,resourcePersistencePath:dir,workers:[{name:'onememo',modules:true,script:worker,
     compatibilityDate:'2026-09-26',
-    d1Databases:{ONEMEMO_DB:'om-local-dummy'},ratelimits:{ISSUE_LIMIT:{namespace_id:'1',simple:{limit:4,period:60}},USE_LIMIT:{namespace_id:'2',simple:{limit:1000,period:60}}},bindings:secret?{ONEMEMO_KEY_SHA256:sha(secret)}:{},
+    d1Databases:{ONEMEMO_DB:'om-local-dummy'},ratelimits:{ISSUE_LIMIT:{namespace_id:'1',simple:{limit:5,period:60}},USE_LIMIT:{namespace_id:'2',simple:{limit:1000,period:60}}},bindings:secret?{ONEMEMO_KEY_SHA256:sha(secret)}:{},
     serviceBindings:{ASSETS:async req=>{const body=readFileSync('public'+new URL(req.url).pathname);return new Response(body,{headers:{'content-length':String(body.length)}});}},outboundService:()=>new Response(null,{status:403})}]}));
   await mf.ready;
 }
@@ -42,7 +42,7 @@ async function call(name,args={},error=false){
 try{
   await boot();
   const db=await mf.getD1Database('ONEMEMO_DB');
-  for(const file of ['0001_init','0002_passes','0003_state','0004_users','0005_apps'])await db.exec(readFileSync(`migrations/${file}.sql`,'utf8').trim());
+  for(const file of ['0001_init','0002_passes','0003_state','0004_users','0005_apps','0006_uses','0007_share'])await db.exec(readFileSync(`migrations/${file}.sql`,'utf8').trim());
   await post({},401);
   const page=await mf.dispatchFetch(base,{headers:{'Accept-Language':'ja-JP,en;q=0.5'}});
   const markup=await page.text();
@@ -53,8 +53,9 @@ try{
   for(const path of ['/', '/api/mcp','/api/mcp/read','/onememo/admin','/onememo/keys','/onememo/mcp?key=dummy'])
     assert.equal((await mf.dispatchFetch(new URL(path,base).href)).status,404);
   assert.equal(markup.match(/<input/g).length,1);
+  assert.equal(markup.split('<footer')[1].match(/href="https:\/\/github\.com\/cairncommons\/onememo" target="_blank" rel="noopener noreferrer">GitHub</g)?.length,1);
   assert.deepEqual([...markup.matchAll(/(?:src|poster)="([^"?]*)\?[0-9a-f]{12}"/g)].map(x=>x[1]),['film.mp4','film.jpg']);assert.equal(markup.match(/src=/g).length,1);
-  assert.ok(!new RegExp(`<(form|iframe)|https?://(?!${host}/|claude\\.ai/customize/connectors"|chatgpt\\.com/plugins")`,'i').test(markup));
+  assert.ok(!new RegExp(`<(form|iframe)|https?://(?!${host}/|claude\\.ai/customize/connectors"|chatgpt\\.com/plugins"|github\\.com/cairncommons/onememo")`,'i').test(markup));
   // The film: whole, in parts (Safari needs that), and nothing else from the folder.
   const reel=readFileSync('public/film.mp4'),piece=async(range,path='film.mp4')=>{const r=await mf.dispatchFetch(base+path+'?x',{headers:range?{range}:{}});return [r,Buffer.from(await r.arrayBuffer())];};
   for(let i=0;i<2;i++){const [r,body]=await piece();assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'video/mp4');assert.ok(body.equals(reel));}
@@ -238,19 +239,39 @@ try{
   await as(k1,()=>post({},401));
   assert.deepEqual([(await my('data',g1b)).status,(await my('data',g1)).status,(await my('data',g2)).status,(await my('data',pass)).status],[401,200,200,200]);
   assert.equal((await as(k1b,()=>call('list_memos'))).items.length,2);
+  // Use is counted by app and kind. No title and no folder name is kept, and the country comes with the key.
+  const uses=async()=>(await (await db2()).prepare('SELECT * FROM uses WHERE user_id=1 ORDER BY app,kind').all()).results, today=new Date().toISOString().slice(0,10);
+  const by=(ua,name,args)=>as(k1b,()=>post({jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}},200,{'User-Agent':ua}));
+  await (await db2()).exec('DELETE FROM uses WHERE user_id=1');
+  for(let i=0;i<2;i++) await by('Claude-User/1.0','remember',{title:'秘密の喫茶店',folder:'行きたいお店',new_folder:true});
+  await by('Muse/3','remember',{title:'秘密の小説',folder:'読みたい本',new_folder:true});
+  await by('Muse/3','create_memo',{title:'秘密の用事'});
+  await by('python-httpx/0.28 (x)','search_memos',{query:'秘密'});
+  await by('Muse/3','read_memo',{id:999999});
+  const row=(app,kind,saved)=>({user_id:1,app,kind,saved,last_day:today});
+  assert.deepEqual(await uses(),[row('claude','',0),row('claude','pin',1),row('muse','book',1),row('muse','other',1),row('python-httpx','',0)]);
+  // The owner of the site sees numbers of everyone else, and nothing that is written in a memo. Nobody else gets an answer.
+  assert.deepEqual([(await my('people',g1)).status,(await my('people','0'.repeat(64))).status],[403,401]);
+  const told=await (await my('people',pass)).text(), everyone=JSON.parse(told), guest1=everyone.list.find(x=>x.id===1);
+  assert.deepEqual([guest1.agents,guest1.counts,guest1.last_day,guest1.country],[['claude','muse','python-httpx'],{pin:1,book:1,other:1},today,'US']);
+  assert.deepEqual(Object.keys(guest1).sort(),['agents','country','counts','created_at','id','last_day']);
+  assert.ok(everyone.people===everyone.list.length && !everyone.list.some(x=>x.id===0) && !/秘密|行きたいお店|読みたい本/.test(told));
+  await (await db2()).exec("INSERT INTO uses(user_id,app,kind,last_day) WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i<95) SELECT 1,'x'||i,'','2000-01-01' FROM c");
+  await by('Flood/1','list_folders',{});assert.equal((await uses()).length,100);
   // Leaving erases everything of that person and nothing else.
   assert.equal((await my('leave',g1)).status,204);
   await as(k1b,()=>post({},401));assert.equal((await my('data',g1)).status,401);
   const rows=async sql=>(await (await db2()).prepare(sql).all()).results;
-  assert.deepEqual(await rows('SELECT count(*) n FROM memos WHERE user_id=1 UNION ALL SELECT count(*) FROM folders WHERE user_id=1 UNION ALL SELECT count(*) FROM passes WHERE user_id=1 UNION ALL SELECT count(*) FROM memos WHERE user_id=2'),[{n:0},{n:0},{n:0},{n:1}]);
+  assert.deepEqual(await rows('SELECT count(*) n FROM memos WHERE user_id=1 UNION ALL SELECT count(*) FROM folders WHERE user_id=1 UNION ALL SELECT count(*) FROM passes WHERE user_id=1 UNION ALL SELECT count(*) FROM uses WHERE user_id=1 UNION ALL SELECT count(*) FROM memos WHERE user_id=2'),[{n:0},{n:0},{n:0},{n:0},{n:1}]);
   assert.equal(JSON.stringify([await call('list_folders'),await call('list_memos',{limit:100})]),ownerView);
   // Limits: characters, presses per minute, newcomers per day.
   await (await db2()).exec('UPDATE users SET used=1999990 WHERE id=2');
   assert.match(await as(k2,()=>call('create_memo',{title:'十文字を超える題名です'},true)),/full/);
-  await (await db2()).exec("INSERT INTO users(key_hash,created_at) WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i<200) SELECT 'x'||i,'2999-01-01' FROM c");
+  await (await db2()).exec("INSERT INTO users(key_hash,created_at) WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i<1000) SELECT 'x'||i,'2999-01-01' FROM c");
   assert.equal((await press()).status,503);
   await (await db2()).exec("DELETE FROM users WHERE created_at='2999-01-01'");
-  assert.equal((await press()).status,200);
+  for(const country of ['JP','<b>']) assert.equal((await mf.dispatchFetch(base+'issue',{method:'POST',headers:{Origin:new URL(base).origin},cf:{country}})).status,200);
+  assert.deepEqual((await rows('SELECT country FROM users ORDER BY id')).slice(-2).map(x=>x.country),['JP',null]);
   // The count starts again every minute, so the limit may need a few more presses.
   let last;for(let i=0;i<5&&last!==429;i++)last=(await press()).status;
   assert.equal(last,429);

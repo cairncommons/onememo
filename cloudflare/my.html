@@ -59,6 +59,12 @@ a.card .tag{margin:0}a.card div{flex:1}a.card h3{font-size:17px}a.card p{margin:
 footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 20px;color:var(--dim);font-size:14px;padding-bottom:40px}#fresh{padding-bottom:60px}#fresh p{margin:12px 0}#newkey{background:#121214;color:#f6f6f8;border-radius:14px;padding:18px 20px;overflow-wrap:anywhere;font:16px/1.7 ui-monospace,Menlo,monospace}.own button,#apps button{margin-right:16px}
 footer button{text-decoration:underline;text-underline-offset:3px;min-height:44px}
 .searching #spot,.searching #art,.searching #act,.searching #folders{display:none}.searching #recall .wrap{min-height:0;padding-bottom:18px}
+/* everyone else, for the owner of this site */
+#people{padding-bottom:80px}#people>h2{font-size:clamp(26px,4vw,38px);letter-spacing:-.02em}#people>p{color:var(--dim);margin-top:10px}
+#people .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));margin-top:14px}
+#people .card h3{display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%}#people .card h3 small{font-size:14px;font-weight:400;color:var(--dim);white-space:nowrap}
+#people dl{margin:10px 0 0;width:100%}#people dl div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid light-dark(#dcdce2,#34343a)}#people dt,#people dd{margin:0}#people dd{font-weight:800}
+.sorts{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:12px}.sorts .tag{margin:0}
 /* closed */
 #closed{background:#ff5a36;color:#1c0702;min-height:100svh;position:relative;overflow:hidden;--c:#ff5a36;--on:#1c0702}
 #closed .wrap{min-height:100svh;display:flex;flex-direction:column;padding-block:22px 40px;position:relative}
@@ -89,6 +95,7 @@ html:not(:lang(ja)) body{font-family:system-ui,sans-serif}:lang(ko){word-break:k
 <div class="head"><h2 id="name"></h2><div id="kinds"><button data-kind="memo">{{memos}}</button><button data-kind="link">{{links}}</button><button data-kind="done">{{done}}</button><button data-kind="unwanted">{{unwanted}}</button></div></div>
 <p id="note" role="status"></p><div id="list"></div><button class="pill" id="more" hidden>{{more}}</button>
 </main>
+<section class="wrap" id="people" hidden></section>
 <footer class="wrap"><span>{{foot}}</span><span id="apps"></span><span class="own" hidden><button id="rekey">{{rekey}}</button> <button id="wipe">{{wipe}}</button></span><button id="leave">{{leave}}</button><nav class="langs">{{langs}}</nav></footer>
 <div class="wrap" id="fresh" hidden><h2>{{fresh}}</h2><p>{{fresh2}}</p><p id="newkey"></p><button class="pill" id="copykey">{{copy}}</button></div>
 <div id="toast" role="status" hidden><span></span><button>{{undo}}</button></div>
